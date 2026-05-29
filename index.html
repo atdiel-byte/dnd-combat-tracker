@@ -1,0 +1,477 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="D&D Combat" />
+  <title>D&D Combat Tracker</title>
+  <style>
+    :root {
+      --bg: #15110d;
+      --panel: #241a13;
+      --panel-2: #302219;
+      --text: #f8efe3;
+      --muted: #c7aa8b;
+      --accent: #d78b32;
+      --accent-2: #f2b35e;
+      --danger: #9f2626;
+      --good: #287a43;
+      --border: #5d412c;
+      --shadow: rgba(0,0,0,.35);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: radial-gradient(circle at top, #322113 0%, var(--bg) 55%);
+      color: var(--text);
+      min-height: 100vh;
+      padding: env(safe-area-inset-top) 12px env(safe-area-inset-bottom);
+    }
+
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      background: linear-gradient(to bottom, rgba(21,17,13,.98), rgba(21,17,13,.86));
+      backdrop-filter: blur(8px);
+      padding: 14px 0 10px;
+    }
+
+    h1 {
+      font-size: 1.45rem;
+      margin: 0 0 8px;
+      letter-spacing: .02em;
+    }
+
+    .top-actions, .row, .hp-actions, .turn-actions {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+
+    main {
+      max-width: 760px;
+      margin: 0 auto;
+      padding-bottom: 40px;
+    }
+
+    .card {
+      background: linear-gradient(180deg, var(--panel), var(--panel-2));
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      box-shadow: 0 8px 24px var(--shadow);
+      padding: 14px;
+      margin: 12px 0;
+    }
+
+    .card.current {
+      outline: 3px solid var(--accent);
+      box-shadow: 0 0 0 5px rgba(215,139,50,.18), 0 8px 24px var(--shadow);
+    }
+
+    .card.defeated {
+      background: linear-gradient(180deg, #4d1515, #271010);
+      opacity: .88;
+    }
+
+    .creature-head {
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+      align-items: start;
+    }
+
+    .name {
+      font-size: 1.2rem;
+      font-weight: 750;
+      line-height: 1.2;
+    }
+
+    .badges {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin-top: 6px;
+    }
+
+    .badge {
+      border: 1px solid var(--border);
+      color: var(--muted);
+      border-radius: 999px;
+      padding: 3px 8px;
+      font-size: .82rem;
+      background: rgba(0,0,0,.18);
+    }
+
+    .turn-marker {
+      color: var(--accent-2);
+      font-weight: 800;
+      font-size: .85rem;
+      margin-bottom: 4px;
+    }
+
+    .hp-bar-wrap {
+      height: 16px;
+      background: rgba(0,0,0,.35);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      overflow: hidden;
+      margin: 12px 0 8px;
+    }
+
+    .hp-bar {
+      height: 100%;
+      width: 100%;
+      background: linear-gradient(90deg, #287a43, #72b65e);
+      transition: width .18s ease;
+    }
+
+    .defeated .hp-bar { background: var(--danger); }
+
+    input, select, textarea {
+      width: 100%;
+      min-height: 42px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: #140f0c;
+      color: var(--text);
+      padding: 9px 10px;
+      font: inherit;
+    }
+
+    label {
+      display: block;
+      color: var(--muted);
+      font-size: .85rem;
+      margin: 8px 0 4px;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: 1.3fr .75fr .75fr .75fr;
+      gap: 8px;
+    }
+
+    @media (max-width: 560px) {
+      .grid { grid-template-columns: 1fr 1fr; }
+    }
+
+    button {
+      appearance: none;
+      border: 0;
+      border-radius: 12px;
+      background: var(--accent);
+      color: #1a0f07;
+      font-weight: 800;
+      padding: 10px 12px;
+      min-height: 42px;
+      cursor: pointer;
+      box-shadow: 0 3px 0 #8f551c;
+    }
+
+    button:active { transform: translateY(2px); box-shadow: 0 1px 0 #8f551c; }
+    button.secondary { background: #5c4634; color: var(--text); box-shadow: 0 3px 0 #302219; }
+    button.danger { background: var(--danger); color: white; box-shadow: 0 3px 0 #5d1515; }
+    button.good { background: var(--good); color: white; box-shadow: 0 3px 0 #174828; }
+    button.small { min-height: 34px; padding: 7px 9px; font-size: .9rem; }
+
+    .section-title {
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      align-items: center;
+      margin-top: 16px;
+    }
+
+    .section-title h2 { font-size: 1.05rem; margin: 0; }
+    .muted { color: var(--muted); }
+    .empty { text-align: center; color: var(--muted); padding: 24px 8px; }
+    .hidden { display: none !important; }
+    .footer-note { font-size: .8rem; color: var(--muted); text-align: center; margin-top: 20px; }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>⚔️ D&D Combat Tracker</h1>
+      <div class="turn-actions">
+        <button id="prevTurn" class="secondary">← Previous</button>
+        <button id="nextTurn">Next Turn →</button>
+        <button id="sortBtn" class="secondary">Sort Initiative</button>
+      </div>
+    </header>
+
+    <section class="card">
+      <div class="section-title" style="margin-top:0">
+        <h2>Add Creature</h2>
+        <span class="muted" id="roundInfo">Round 1</span>
+      </div>
+
+      <div class="grid">
+        <div>
+          <label for="name">Name</label>
+          <input id="name" placeholder="Goblin, Kana, Dragon..." />
+        </div>
+        <div>
+          <label for="type">Type</label>
+          <select id="type">
+            <option value="pc">PC</option>
+            <option value="monster" selected>Monster</option>
+          </select>
+        </div>
+        <div>
+          <label for="initiative">Initiative</label>
+          <input id="initiative" type="number" inputmode="numeric" placeholder="15" />
+        </div>
+        <div>
+          <label for="ac">AC</label>
+          <input id="ac" type="number" inputmode="numeric" placeholder="13" />
+        </div>
+        <div>
+          <label for="hp">HP</label>
+          <input id="hp" type="number" inputmode="numeric" placeholder="7" />
+        </div>
+        <div>
+          <label for="count">Count</label>
+          <input id="count" type="number" inputmode="numeric" min="1" value="1" />
+        </div>
+      </div>
+
+      <div class="row" style="margin-top:12px">
+        <button id="addBtn">Add</button>
+        <button id="clearEncounter" class="danger">Clear Encounter</button>
+      </div>
+    </section>
+
+    <section>
+      <div class="section-title">
+        <h2>Initiative Order</h2>
+        <span class="muted" id="countInfo">0 creatures</span>
+      </div>
+      <div id="list"></div>
+    </section>
+
+    <p class="footer-note">Tip: add this file to your iPhone Home Screen after hosting it or saving it somewhere accessible in Safari.</p>
+  </main>
+
+  <script>
+    const STORAGE_KEY = 'dnd-combat-tracker-v1';
+
+    let state = {
+      creatures: [],
+      currentIndex: 0,
+      round: 1
+    };
+
+    const $ = id => document.getElementById(id);
+
+    function save() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    }
+
+    function load() {
+      try {
+        const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
+        if (saved && Array.isArray(saved.creatures)) state = saved;
+      } catch (_) {}
+    }
+
+    function uid() {
+      return Date.now().toString(36) + Math.random().toString(36).slice(2);
+    }
+
+    function clamp(num, min, max) {
+      return Math.min(Math.max(num, min), max);
+    }
+
+    function sortCreatures() {
+      const current = state.creatures[state.currentIndex]?.id;
+      state.creatures.sort((a, b) => (b.initiative || 0) - (a.initiative || 0));
+      const newIndex = state.creatures.findIndex(c => c.id === current);
+      state.currentIndex = newIndex >= 0 ? newIndex : 0;
+      save();
+      render();
+    }
+
+    function addCreature() {
+      const baseName = $('name').value.trim();
+      const type = $('type').value;
+      const initiative = parseInt($('initiative').value || '0', 10);
+      const ac = parseInt($('ac').value || '0', 10);
+      const hp = parseInt($('hp').value || '0', 10);
+      const count = Math.max(parseInt($('count').value || '1', 10), 1);
+
+      if (!baseName) {
+        alert('Enter a name first.');
+        return;
+      }
+
+      for (let i = 1; i <= count; i++) {
+        const name = count > 1 ? `${baseName} ${i}` : baseName;
+        state.creatures.push({
+          id: uid(),
+          name,
+          type,
+          initiative,
+          ac,
+          maxHp: hp,
+          currentHp: hp,
+          notes: ''
+        });
+      }
+
+      $('name').value = '';
+      $('initiative').value = '';
+      $('ac').value = '';
+      $('hp').value = '';
+      $('count').value = '1';
+      sortCreatures();
+    }
+
+    function changeHp(id, amount) {
+      const c = state.creatures.find(x => x.id === id);
+      if (!c) return;
+      c.currentHp = clamp((c.currentHp || 0) + amount, 0, Math.max(c.maxHp || 0, 0));
+      save();
+      render();
+    }
+
+    function setHp(id) {
+      const c = state.creatures.find(x => x.id === id);
+      if (!c) return;
+      const value = prompt(`Set HP for ${c.name}:`, c.currentHp);
+      if (value === null) return;
+      const parsed = parseInt(value, 10);
+      if (Number.isNaN(parsed)) return;
+      c.currentHp = clamp(parsed, 0, Math.max(c.maxHp || parsed, 0));
+      if (parsed > c.maxHp) c.maxHp = parsed;
+      save();
+      render();
+    }
+
+    function editCreature(id) {
+      const c = state.creatures.find(x => x.id === id);
+      if (!c) return;
+      const name = prompt('Name:', c.name);
+      if (name === null) return;
+      const init = prompt('Initiative:', c.initiative);
+      if (init === null) return;
+      const ac = prompt('AC:', c.ac);
+      if (ac === null) return;
+      const maxHp = prompt('Max HP:', c.maxHp);
+      if (maxHp === null) return;
+
+      c.name = name.trim() || c.name;
+      c.initiative = parseInt(init, 10) || 0;
+      c.ac = parseInt(ac, 10) || 0;
+      c.maxHp = Math.max(parseInt(maxHp, 10) || 0, 0);
+      c.currentHp = clamp(c.currentHp, 0, c.maxHp);
+      sortCreatures();
+    }
+
+    function deleteCreature(id) {
+      const index = state.creatures.findIndex(c => c.id === id);
+      if (index < 0) return;
+      state.creatures.splice(index, 1);
+      if (state.currentIndex >= state.creatures.length) state.currentIndex = 0;
+      save();
+      render();
+    }
+
+    function nextTurn() {
+      if (!state.creatures.length) return;
+      state.currentIndex++;
+      if (state.currentIndex >= state.creatures.length) {
+        state.currentIndex = 0;
+        state.round++;
+      }
+      save();
+      render();
+    }
+
+    function prevTurn() {
+      if (!state.creatures.length) return;
+      state.currentIndex--;
+      if (state.currentIndex < 0) {
+        state.currentIndex = state.creatures.length - 1;
+        state.round = Math.max(1, state.round - 1);
+      }
+      save();
+      render();
+    }
+
+    function clearEncounter() {
+      if (!confirm('Clear all creatures and reset combat?')) return;
+      state = { creatures: [], currentIndex: 0, round: 1 };
+      save();
+      render();
+    }
+
+    function render() {
+      const list = $('list');
+      list.innerHTML = '';
+
+      $('roundInfo').textContent = `Round ${state.round}`;
+      $('countInfo').textContent = `${state.creatures.length} creature${state.creatures.length === 1 ? '' : 's'}`;
+
+      if (!state.creatures.length) {
+        list.innerHTML = '<div class="empty card">No creatures yet. Add your PCs and monsters above.</div>';
+        return;
+      }
+
+      state.creatures.forEach((c, index) => {
+        const defeated = (c.currentHp || 0) <= 0 && (c.maxHp || 0) > 0;
+        const pct = c.maxHp > 0 ? Math.round((c.currentHp / c.maxHp) * 100) : 0;
+        const card = document.createElement('article');
+        card.className = `card ${index === state.currentIndex ? 'current' : ''} ${defeated ? 'defeated' : ''}`;
+        card.innerHTML = `
+          ${index === state.currentIndex ? '<div class="turn-marker">▶ CURRENT TURN</div>' : ''}
+          <div class="creature-head">
+            <div>
+              <div class="name">${defeated ? '☠️ ' : ''}${escapeHtml(c.name)}</div>
+              <div class="badges">
+                <span class="badge">${c.type === 'pc' ? 'PC' : 'Monster'}</span>
+                <span class="badge">Init ${c.initiative || 0}</span>
+                <span class="badge">AC ${c.ac || '—'}</span>
+              </div>
+            </div>
+            <div class="muted">HP ${c.currentHp || 0}/${c.maxHp || 0}</div>
+          </div>
+          <div class="hp-bar-wrap"><div class="hp-bar" style="width:${clamp(pct,0,100)}%"></div></div>
+          <div class="hp-actions">
+            <button class="small danger" onclick="changeHp('${c.id}', -1)">-1</button>
+            <button class="small danger" onclick="changeHp('${c.id}', -5)">-5</button>
+            <button class="small danger" onclick="changeHp('${c.id}', -10)">-10</button>
+            <button class="small good" onclick="changeHp('${c.id}', 1)">+1</button>
+            <button class="small good" onclick="changeHp('${c.id}', 5)">+5</button>
+            <button class="small secondary" onclick="setHp('${c.id}')">Set HP</button>
+            <button class="small secondary" onclick="editCreature('${c.id}')">Edit</button>
+            <button class="small danger" onclick="deleteCreature('${c.id}')">Delete</button>
+          </div>
+        `;
+        list.appendChild(card);
+      });
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>'"]/g, ch => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;'
+      }[ch]));
+    }
+
+    $('addBtn').addEventListener('click', addCreature);
+    $('sortBtn').addEventListener('click', sortCreatures);
+    $('nextTurn').addEventListener('click', nextTurn);
+    $('prevTurn').addEventListener('click', prevTurn);
+    $('clearEncounter').addEventListener('click', clearEncounter);
+
+    load();
+    render();
+  </script>
+</body>
+</html>
